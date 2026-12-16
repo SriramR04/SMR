@@ -1,113 +1,121 @@
-/* S.M.R Engineering Industries - JavaScript */
 
+/* S.M.R Engineering Industries */
 document.addEventListener('DOMContentLoaded', function () {
-   // ==================== MOBILE NAVIGATION ====================
-   const navToggle = document.querySelector('.nav-toggle');
-   const nav = document.querySelector('.nav');
-   const navLinks = document.querySelectorAll('.nav-link');
+    var nav = document.querySelector('.nav'), btn = document.querySelector('.nav-toggle');
 
-   if (navToggle) {
-      navToggle.addEventListener('click', function () {
-         const isOpen = nav.classList.toggle('active');
-         navToggle.setAttribute('aria-expanded', isOpen);
-      });
-   }
+    function setMenu(open) {
+        nav.classList.toggle('open', open);
+        btn.setAttribute('aria-expanded', String(open));
+    }
 
-   // Close menu when clicking on a link
-   navLinks.forEach(function (link) {
-      link.addEventListener('click', function () {
-         nav.classList.remove('active');
-         if (navToggle) {
-            navToggle.setAttribute('aria-expanded', 'false');
-         }
-      });
-   });
+    btn.addEventListener('click', function () {
+        setMenu(!nav.classList.contains('open'));
+    });
 
-   // ==================== ACTIVE NAVIGATION LINK ====================
-   // Get current page filename
-   const currentPage = window.location.pathname.split('/').pop() || 'index.html';
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && nav.classList.contains('open')) {
+            setMenu(false);
+            btn.focus();
+        }
+    });
 
-   navLinks.forEach(function (link) {
-      const linkPage = link.getAttribute('href');
-      if (linkPage === currentPage) {
-         link.classList.add('active');
-      }
-   });
+    document.addEventListener('click', function (e) {
+        if (!nav.contains(e.target)) setMenu(false);
+    });
 
-   // ==================== SMOOTH SCROLL FOR ANCHOR LINKS ====================
-   document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-      anchor.addEventListener('click', function (e) {
-         e.preventDefault();
-         const target = document.querySelector(this.getAttribute('href'));
-         if (target) {
-            const headerHeight = document.querySelector('.header').offsetHeight;
-            const targetPosition = target.getBoundingClientRect().top + window.pageYOffset - headerHeight - 20;
-            
-            window.scrollTo({
-               top: targetPosition,
-               behavior: 'smooth'
-            });
-         }
-      });
-   });
+    nav.querySelectorAll('a').forEach(function (a) {
+        a.addEventListener('click', function () {
+            setMenu(false);
+        });
+    });
 
-   // ==================== SCROLL TO TOP BUTTON ====================
-   const scrollTopBtn = document.getElementById('scrollTopBtn');
-   
-   if (scrollTopBtn) {
-      window.addEventListener('scroll', function () {
-         if (window.pageYOffset > 300) {
-            scrollTopBtn.style.display = 'block';
-         } else {
-            scrollTopBtn.style.display = 'none';
-         }
-      });
+    var y = document.getElementById('currentYear');
+    if (y) y.textContent = new Date().getFullYear();
 
-      scrollTopBtn.addEventListener('click', function () {
-         window.scrollTo({
-            top: 0,
-            behavior: 'smooth'
-         });
-      });
-   }
+    function fail(f, el, msg) {
+        el.setAttribute('aria-invalid', 'true');
+        var e = f.querySelector('#' + el.id + '-err');
+        if (e) e.textContent = msg;
+    }
 
-   // ==================== HEADER SHADOW ON SCROLL ====================
-   const header = document.querySelector('.header');
-   
-   window.addEventListener('scroll', function () {
-      if (window.scrollY > 50) {
-         header.style.boxShadow = '0 4px 15px rgba(0, 0, 0, 0.15)';
-      } else {
-         header.style.boxShadow = '0 2px 10px rgba(0, 0, 0, 0.1)';
-      }
-   });
+    function validate(f) {
+        var ok = true, first = null;
 
-   // ==================== FADE-IN ANIMATION ON SCROLL ====================
-   const observerOptions = {
-      threshold: 0.1,
-      rootMargin: '0px 0px -50px 0px'
-   };
+        f.querySelectorAll('[required]').forEach(function (el) {
+            var e = f.querySelector('#' + el.id + '-err');
+            if (e) e.textContent = '';
+            el.removeAttribute('aria-invalid');
 
-   const observer = new IntersectionObserver(function (entries) {
-      entries.forEach(entry => {
-         if (entry.isIntersecting) {
-            entry.target.style.opacity = '1';
-            entry.target.style.transform = 'translateY(0)';
-         }
-      });
-   }, observerOptions);
+            var bad = el.type === 'checkbox' ? !el.checked : !el.value.trim() || !el.checkValidity();
 
-   // Observe elements with animation
-   document.querySelectorAll('.feature-card, .service-card, .quality-box, .industry-item').forEach(el => {
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(20px)';
-      el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
-      observer.observe(el);
-   });
+            if (bad) {
+                ok = false;
+                first = first || el;
 
-   // ==================== CURRENT YEAR IN FOOTER ====================
-   const yearElement = document.getElementById('currentYear');
-   if (yearElement) {
-      yearElement.textContent = new Date().getFullYear();
-   }
+                fail(
+                    f,
+                    el,
+                    el.type === 'checkbox'
+                        ? 'Please tick this box to continue.'
+                        : el.type === 'email'
+                            ? 'Enter a valid email address.'
+                            : 'This field is required.'
+                );
+            }
+        });
+
+        if (first) first.focus();
+        return ok;
+    }
+
+    var st = function (f) {
+        return f.querySelector('.status');
+    };
+
+    document.querySelectorAll('form[data-validate]').forEach(function (f) {
+        f.setAttribute('novalidate', '');
+
+        f.addEventListener('submit', function (e) {
+            if (!validate(f)) {
+                e.preventDefault();
+                return;
+            }
+
+            var s = st(f), b = f.querySelector('button[type=submit]');
+
+            if (f.dataset.ajax === undefined) {
+                b.disabled = true;
+                b.textContent = 'Sending...';
+                return;
+            }
+
+            e.preventDefault();
+            b.disabled = true;
+            s.className = 'status';
+            s.textContent = '';
+
+            fetch(f.action, {
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+                body: new FormData(f)
+            })
+                .then(function (r) {
+                    return r.json().then(function (d) {
+                        if (!r.ok || d.success === 'false') throw 0;
+                    });
+                })
+                .then(function () {
+                    f.reset();
+                    s.className = 'status ok';
+                    s.textContent = 'Thank you. Your enquiry has been sent.';
+                })
+                .catch(function () {
+                    s.className = 'status bad';
+                    s.textContent = 'Your enquiry could not be sent. Please email hariharanr.smr@gmail.com or call +91 63835 69840.';
+                })
+                .then(function () {
+                    b.disabled = false;
+                });
+        });
+    });
 });
